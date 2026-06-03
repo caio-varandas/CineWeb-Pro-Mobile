@@ -1,7 +1,7 @@
 import { api } from "./api";
 import { ILanche } from "../models/Lanche";
 
-const CAMINHO = "/lanches";
+const CAMINHO = "/lanches-combos";
 
 export const listarLanches = async (): Promise<ILanche[]> => {
     const response = await api(CAMINHO);

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert, ActivityIndicator } from "react-native";
 import { Ionicons } from '@expo/vector-icons';
 import { ISessao } from "../../models/Sessao";
@@ -25,16 +26,18 @@ export const Venda = ({ route, navigation }: any) => {
     const [carrinhoLanches, setCarrinhoLanches] = useState<Record<string, number>>({});
     const [carregando, setCarregando] = useState(true);
 
-    useEffect(() => {
-        console.log("ID da Sessão recebido:", sessaoId);
-        if (sessaoId) {
-            carregarDados(sessaoId);
-        } else {
-            console.warn("⚠️ Nenhum ID de sessão foi passado na rota!");
-            Alert.alert("Erro", "Sessão não encontrada.");
-            navigation.goBack();
-        }
-    }, [sessaoId]);
+    useFocusEffect(
+        useCallback(() => {
+            let isMounted = true;
+            
+            if (sessaoId && isMounted) {
+                console.log("🔄 Tela em foco: Recarregando dados da sessão", sessaoId);
+                carregarDados(sessaoId); 
+            }
+
+            return () => { isMounted = false; };
+        }, [])
+    );
 
     const carregarDados = async (id: number) => {
         try {
@@ -75,16 +78,12 @@ export const Venda = ({ route, navigation }: any) => {
 
             if (vendidosGarantidos.length > 0) {
                 vendidosGarantidos.forEach((ing: any) => {
-                    const listaAssentos = ing.assentosDetalhadados 
-                        ? ing.assentosDetalhadados.map((a: any) => a.posicao) 
-                        : [];
-
-                    listaAssentos.forEach((pos: string) => {
-                        const [r, c] = pos.split('-').map(Number);
+                    if (ing.posicao) {
+                        const [r, c] = ing.posicao.split('-').map(Number);
                         if (matriz[r] && matriz[r][c] !== -1) {
-                            matriz[r][c] = 1; // Ocupado
+                            matriz[r][c] = 1;
                         }
-                    });
+                    }
                 });
             }
 
@@ -160,7 +159,9 @@ export const Venda = ({ route, navigation }: any) => {
     };
 
     const finalizarCompra = async () => {
-        if (selecionados.length === 0) return Alert.alert("Atenção", "Selecione pelo menos um assento!");
+        if (selecionados.length === 0) {
+            return Alert.alert("Atenção", "Selecione pelo menos um assento!");
+        }
 
         try {
             const assentosFinais = selecionados.map(pos => ({
@@ -168,29 +169,32 @@ export const Venda = ({ route, navigation }: any) => {
                 tipo: tiposIngresso[pos]
             }));
 
-            const lanchesFinais = Object.entries(carrinhoLanches).map(([id, qtd]) => {
-                const s = lanchesDisponiveis.find(ln => ln.id === Number(id));
-                return { 
-                    lancheId: id, 
-                    nome: s?.nome || 'Item', 
-                    precoUnitario: s?.preco || 0,
-                    quantidade: qtd 
-                };
-            });
+            const lanchesFinais = Object.entries(carrinhoLanches).map(([id, qtd]) => ({
+                lancheId: Number(id),
+                quantidade: qtd 
+            }));
 
-            await comprarIngresso({
-                sessaoId: sessao!.id!,
-                assentosDetalhadados: assentosFinais,
+            const pacoteDeVenda = {
+                sessaoId: Number(sessao!.id!),
+                ingressos: assentosFinais,
                 lanches: lanchesFinais,
-                valorTotal: calcularTotal(),
-                dataCompra: new Date()
+                valorTotal: Number(calcularTotal())
+            };
+
+            console.log("📦 PACOTE QUE O CELULAR ESTÁ ENVIANDO:", JSON.stringify(pacoteDeVenda, null, 2));
+
+            await comprarIngresso(pacoteDeVenda);
+
+            Alert.alert("Sucesso! 🎉", "Compra realizada com sucesso!");
+
+            navigation.reset({
+                index: 0,
+                routes: [{ name: 'Home' }],
             });
 
-            Alert.alert("Sucesso!", "Compra realizada com sucesso!");
-            navigation.navigate("SessaoLista");
         } catch (error) {
             console.error("Erro ao comprar:", error);
-            Alert.alert("Erro", "Falha ao finalizar o pedido.");
+            Alert.alert("Erro", "Falha ao finalizar o pedido. Verifique o terminal.");
         }
     };
 

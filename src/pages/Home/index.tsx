@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { listarFilmes } from "../../services/FilmeService";
 import { listarSalas } from "../../services/SalaService";
 import { listarSessoes } from "../../services/SessaoService";
-import { listarIngressos } from "../../services/IngressoService";
+import { listarPedidos } from "../../services/PedidoService";
 
 export const Home = ({ navigation }: any) => {
     const [resumo, setResumo] = useState({
@@ -14,6 +14,7 @@ export const Home = ({ navigation }: any) => {
         sessoes: 0,
         faturamento: 0
     });
+
     const [carregando, setCarregando] = useState(true);
 
     useFocusEffect(
@@ -24,36 +25,49 @@ export const Home = ({ navigation }: any) => {
 
     const carregarResumo = async () => {
         try {
-            const [f, s, ses, i] = await Promise.all([
+            setCarregando(true);
+
+            const [f, s, ses, pedidos] = await Promise.all([
                 listarFilmes(),
                 listarSalas(),
                 listarSessoes(),
-                listarIngressos()
+                listarPedidos()
             ]);
-            const totalGrana = i.reduce((acc: any, curr: any) => acc + curr.valorTotal, 0);
-            setResumo({ filmes: f.length, salas: s.length, sessoes: ses.length, faturamento: totalGrana });
-            setCarregando(false);
-        } catch (error) { 
+
+            const totalGrana = pedidos.reduce(
+                (acc: any, curr: any) => acc + curr.valorTotal,
+                0
+            );
+
+            setResumo({
+                filmes: f.length,
+                salas: s.length,
+                sessoes: ses.length,
+                faturamento: totalGrana
+            });
+
+        } catch (error) {
             console.error("Erro dashboard", error);
+        } finally {
             setCarregando(false);
         }
     };
 
-    // Sub-componente do Card
     const StatCard = ({ title, value, icon, routeName, label }: any) => (
         <View style={styles.card}>
             <View style={styles.cardHeader}>
                 <Text style={styles.cardTitle}>{title}</Text>
                 <Ionicons name={icon} size={24} color="#e50914" />
             </View>
-            
+
             <Text style={styles.cardValue}>{value}</Text>
-            
+
             <View style={styles.cardFooter}>
                 <Text style={styles.cardLabel}>{label}</Text>
+
                 {routeName && (
-                    <TouchableOpacity 
-                        style={styles.cardButton} 
+                    <TouchableOpacity
+                        style={styles.cardButton}
                         onPress={() => navigation.navigate(routeName)}
                     >
                         <Text style={styles.cardButtonText}>Acessar</Text>
@@ -73,19 +87,21 @@ export const Home = ({ navigation }: any) => {
 
     return (
         <ScrollView style={styles.container}>
-            {/* Hero Section com Imagem de Fundo */}
-            <ImageBackground 
-                source={{ uri: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop' }} 
+            <ImageBackground
+                source={{ uri: 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?q=80&w=2070&auto=format&fit=crop' }}
                 style={styles.heroBackground}
-                imageStyle={{ opacity: 0.4 }} // Escurece a imagem para o texto aparecer
+                imageStyle={{ opacity: 0.4 }}
             >
                 <View style={styles.heroContent}>
-                    <Text style={styles.heroTitle}>CineWeb <Text style={{ color: '#e50914' }}>Pro</Text></Text>
+                    <Text style={styles.heroTitle}>
+                        CineWeb <Text style={{ color: '#e50914' }}>Pro</Text>
+                    </Text>
+
                     <Text style={styles.heroSubtitle}>
                         Painel administrativo. Gerencie sua programação, salas e faturamento em tempo real.
                     </Text>
-                    
-                    <TouchableOpacity 
+
+                    <TouchableOpacity
                         style={styles.heroButton}
                         onPress={() => navigation.navigate('FilmeCadastro')}
                     >
@@ -95,36 +111,50 @@ export const Home = ({ navigation }: any) => {
                 </View>
             </ImageBackground>
 
-            {/* Grid de Cards */}
+            {/* GRID */}
             <View style={styles.gridContainer}>
-                <StatCard 
-                    title="CATÁLOGO" 
-                    value={resumo.filmes} 
-                    icon="film" 
-                    routeName="FilmeLista" 
-                    label="Filmes Ativos" 
+
+                <StatCard
+                    title="CATÁLOGO"
+                    value={resumo.filmes}
+                    icon="film"
+                    routeName="FilmeLista"
+                    label="Filmes Ativos"
                 />
-                <StatCard 
-                    title="ESTRUTURA" 
-                    value={resumo.salas} 
-                    icon="easel" 
-                    routeName="SalaLista" 
-                    label="Salas Totais" 
+
+                <StatCard
+                    title="ESTRUTURA"
+                    value={resumo.salas}
+                    icon="easel"
+                    routeName="SalaLista"
+                    label="Salas Totais"
                 />
-                <StatCard 
-                    title="PROGRAMAÇÃO" 
-                    value={resumo.sessoes} 
-                    icon="time" 
-                    routeName="SessaoLista" 
-                    label="Sessões Hoje" 
+
+                <StatCard
+                    title="PROGRAMAÇÃO"
+                    value={resumo.sessoes}
+                    icon="time"
+                    routeName="SessaoLista"
+                    label="Sessões Hoje"
                 />
-                <StatCard 
-                    title="RECEITA TOTAL" 
-                    value={`R$ ${resumo.faturamento.toFixed(2)}`} 
-                    icon="cash" 
-                    routeName={null} 
-                    label="Vendas Acumuladas" 
+
+                {/* 🔥 NOVO CARD */}
+                <StatCard
+                    title="BOMBONIÈRE"
+                    value="🍿"
+                    icon="fast-food"
+                    routeName="LancheLista"
+                    label="Gerenciar Lanches"
                 />
+
+                <StatCard
+                    title="RECEITA TOTAL"
+                    value={`R$ ${resumo.faturamento.toFixed(2)}`}
+                    icon="cash"
+                    routeName={null}
+                    label="Vendas Acumuladas"
+                />
+
             </View>
         </ScrollView>
     );
@@ -133,36 +163,68 @@ export const Home = ({ navigation }: any) => {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: '#121212' },
     center: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#121212' },
-    
-    // Estilos do Banner
+
     heroBackground: { width: '100%', paddingVertical: 40, backgroundColor: '#000' },
     heroContent: { paddingHorizontal: 20, alignItems: 'flex-start' },
     heroTitle: { fontSize: 38, fontWeight: 'bold', color: '#fff', marginBottom: 10 },
     heroSubtitle: { fontSize: 16, color: '#ccc', marginBottom: 20, lineHeight: 24 },
-    heroButton: { flexDirection: 'row', backgroundColor: '#e50914', paddingVertical: 12, paddingHorizontal: 20, borderRadius: 8, alignItems: 'center' },
+    heroButton: {
+        flexDirection: 'row',
+        backgroundColor: '#e50914',
+        paddingVertical: 12,
+        paddingHorizontal: 20,
+        borderRadius: 8,
+        alignItems: 'center'
+    },
     heroButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold' },
 
-    // Estilos do Grid e Cards
-    gridContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', padding: 15, marginTop: -20 },
-    card: { 
-        width: '48%', 
-        backgroundColor: '#1e1e1e', 
-        borderRadius: 12, 
-        padding: 15, 
-        marginBottom: 15, 
-        borderLeftWidth: 4, 
+    gridContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        padding: 15,
+        marginTop: -20
+    },
+
+    card: {
+        width: '48%',
+        backgroundColor: '#1e1e1e',
+        borderRadius: 12,
+        padding: 15,
+        marginBottom: 15,
+        borderLeftWidth: 4,
         borderLeftColor: '#e50914',
-        elevation: 5, // Sombra no Android
-        shadowColor: '#000', // Sombra no iOS
+        elevation: 5,
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.3,
         shadowRadius: 4,
     },
-    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+
+    cardHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 10
+    },
+
     cardTitle: { color: '#888', fontSize: 10, fontWeight: 'bold' },
     cardValue: { color: '#fff', fontSize: 28, fontWeight: 'bold', marginBottom: 15 },
+
     cardFooter: { flexDirection: 'column', gap: 10 },
     cardLabel: { color: '#aaa', fontSize: 11 },
-    cardButton: { borderColor: '#e50914', borderWidth: 1, paddingVertical: 5, borderRadius: 15, alignItems: 'center' },
-    cardButtonText: { color: '#e50914', fontSize: 12, fontWeight: 'bold' }
+
+    cardButton: {
+        borderColor: '#e50914',
+        borderWidth: 1,
+        paddingVertical: 5,
+        borderRadius: 15,
+        alignItems: 'center'
+    },
+
+    cardButtonText: {
+        color: '#e50914',
+        fontSize: 12,
+        fontWeight: 'bold'
+    }
 });
